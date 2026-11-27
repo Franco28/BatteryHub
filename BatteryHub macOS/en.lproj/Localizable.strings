@@ -1,0 +1,15 @@
+"BatteryHub" = "BatteryHub";
+"Cargando" = "Charging";
+"Descargando" = "Discharging";
+"Carga completa" = "Fully charged";
+"Conectado a alimentación" = "Connected to power";
+"No disponible" = "Unavailable";
+"Sin información" = "Unknown";
+"Actualizado %@" = "Updated %@";
+"Actualizar ahora" = "Refresh now";
+"Compartir en la red local" = "Share on Local Network";
+"Clave de pareo (copiala en el iPhone)" = "Pairing key (copy to iPhone)";
+"Copiar clave" = "Copy key";
+"Salir de BatteryHub" = "Quit BatteryHub";
+"Esta Mac no informa una batería integrada." = "This Mac doesn't report a built-in battery.";
+"Iniciar al iniciar sesión" = "Launch at login";
