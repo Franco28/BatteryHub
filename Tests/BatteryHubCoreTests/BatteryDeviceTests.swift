@@ -38,6 +38,30 @@ struct BatteryDeviceTests {
         #expect(device.percentageText == "—")
     }
 
+    @Test("JSON no permite lecturas fuera del rango real de batería")
+    func decodedPercentageMustBeValid() throws {
+        let device = BatteryDevice.local(id: "iphone.local", name: "iPhone", kind: .iphone, level: 50, condition: .discharging, source: "test")
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(device)) as? [String: Any])
+        object["level"] = 101
+        let invalidData = try JSONSerialization.data(withJSONObject: object)
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(BatteryDevice.self, from: invalidData)
+        }
+    }
+
+    @Test("JSON no permite identidad de dispositivo vacía")
+    func decodedIdentityMustBeValid() throws {
+        let device = BatteryDevice.local(id: "iphone.local", name: "iPhone", kind: .iphone, level: 50, condition: .discharging, source: "test")
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(device)) as? [String: Any])
+        object["id"] = "  "
+        let invalidData = try JSONSerialization.data(withJSONObject: object)
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(BatteryDevice.self, from: invalidData)
+        }
+    }
+
     @Test("el mensaje cifrado se abre con la clave correcta y rechaza datos alterados")
     func authenticatedEnvelope() throws {
         let (code, key) = BatteryWire.newKey()

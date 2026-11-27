@@ -81,7 +81,10 @@ enum MacBatteryClient {
                 var nextBuffer = buffer
                 if let data, let frame = try nextBuffer.append(data) {
                     let response = try BatteryWire.open(BatteryReadResponse.self, from: frame, using: key)
-                    guard response.requestID == request.requestID, response.nonce == request.nonce else {
+                    guard response.requestID == request.requestID,
+                          response.nonce == request.nonce,
+                          response.device.id == "mac.local",
+                          response.device.kind == .mac else {
                         completion.finish(.failure(MacConnectionError.mismatchedResponse))
                         return
                     }

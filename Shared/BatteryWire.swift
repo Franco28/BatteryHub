@@ -77,7 +77,8 @@ nonisolated enum BatteryWire {
     static func seal<T: Encodable>(_ value: T, using key: SymmetricKey) throws -> Data {
         let cleartext = try JSONEncoder().encode(value)
         let box = try AES.GCM.seal(cleartext, using: key, authenticating: associatedData)
-        let envelope = BatteryWireEnvelope(version: version, combined: box.combined!)
+        guard let combined = box.combined else { throw BatteryWireError.malformedFrame }
+        let envelope = BatteryWireEnvelope(version: version, combined: combined)
         return try JSONEncoder().encode(envelope)
     }
 
