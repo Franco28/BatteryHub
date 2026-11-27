@@ -1,5 +1,4 @@
 "Baterías" = "Batteries";
-"El iPhone comparte las últimas lecturas con el Apple Watch." = "iPhone shares its latest readings with Apple Watch.";
 "Actualizar" = "Refresh";
 "Cargando" = "Charging";
 "Descargando" = "Discharging";
@@ -8,7 +7,6 @@
 "No disponible" = "Unavailable";
 "Sin información" = "Unknown";
 "Sin lectura" = "No reading";
-"Abrí BatteryHub en el iPhone" = "Open BatteryHub on iPhone";
 "Ordenar dispositivos" = "Reorder devices";
 "Ordenar" = "Reorder";
 "Listo" = "Done";
@@ -17,3 +15,5 @@
 "7 d" = "7 d";
 "Sin historial todavía" = "No history yet";
 "Lectura desactualizada" = "Stale reading";
+"Solo este Apple Watch" = "This Apple Watch only";
+"BatteryHub funciona por sí sola. Instalá y abrí la app para iPhone para sincronizar tus otros dispositivos." = "BatteryHub works on its own. Install and open the iPhone app to sync your other devices.";

@@ -23,7 +23,9 @@ final class WatchBatteryModel: NSObject, WCSessionDelegate {
     func refresh() {
         isRefreshing = true
         refreshLocalWatch()
-        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
+        guard WCSession.isSupported(),
+              WCSession.default.activationState == .activated,
+              WCSession.default.isReachable else {
             isRefreshing = false
             return
         }
@@ -58,7 +60,8 @@ final class WatchBatteryModel: NSObject, WCSessionDelegate {
     }
 
     private func publishWatchReading(_ device: BatteryDevice) {
-        guard WCSession.default.activationState == .activated,
+        guard WCSession.isSupported(),
+              WCSession.default.activationState == .activated,
               let data = try? JSONEncoder().encode(device) else { return }
         try? WCSession.default.updateApplicationContext(["watchDevice": data])
     }

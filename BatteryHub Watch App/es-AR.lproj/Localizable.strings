@@ -1,6 +1,4 @@
 "Baterías" = "Baterías";
-"Abrí BatteryHub en el iPhone" = "Abrí BatteryHub en el iPhone";
-"El iPhone comparte las últimas lecturas con el Apple Watch." = "El iPhone comparte las últimas lecturas con el Apple Watch.";
 "Actualizar" = "Actualizar";
 "Cargando" = "Cargando";
 "Descargando" = "Descargando";
@@ -17,3 +15,5 @@
 "7 d" = "7 d";
 "Sin historial todavía" = "Sin historial todavía";
 "Lectura desactualizada" = "Lectura desactualizada";
+"Solo este Apple Watch" = "Solo este Apple Watch";
+"BatteryHub funciona por sí sola. Instalá y abrí la app para iPhone para sincronizar tus otros dispositivos." = "BatteryHub funciona por sí sola. Instalá y abrí la app para iPhone para sincronizar tus otros dispositivos.";

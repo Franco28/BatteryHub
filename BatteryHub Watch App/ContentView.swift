@@ -23,7 +23,7 @@ struct ContentView: View {
                     NavigationLink(value: device.id) { WatchDeviceRow(device: device) }
                 }
                 if model.devices.count <= 1 {
-                    ContentUnavailableView("Abrí BatteryHub en el iPhone", systemImage: "iphone.and.arrow.forward", description: Text("El iPhone comparte las últimas lecturas disponibles con el Apple Watch."))
+                    ContentUnavailableView("Solo este Apple Watch", systemImage: "applewatch", description: Text("BatteryHub funciona por sí sola. Instalá y abrí la app para iPhone para sincronizar tus otros dispositivos."))
                 }
             }
             .navigationTitle("Baterías")
