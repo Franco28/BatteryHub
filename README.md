@@ -17,8 +17,10 @@ El proyecto está escrito en Swift 6 y SwiftUI. Xcode 27.2 incluye los SDK 27.2 
 - **iPhone:** lee el nivel local con `UIDevice` y conserva lecturas conocidas localmente.
 - **Apple Watch:** lee su propio nivel y puede intercambiar snapshots con el iPhone mediante WatchConnectivity. El sistema puede diferir las entregas.
 - **Mac:** muestra el nivel de batería local en una app de barra de menú.
-- **Widgets:** hay extensiones WidgetKit para Watch, iPhone y Mac. El widget de Mac muestra esa Mac; no recibe el inventario del iPhone. WidgetKit decide cuándo actualizar el contenido.
-- **Red local Mac–iPhone:** hay código Bonjour y protocolo autenticado, pero el pareo y la lectura sobre Wi-Fi real no están validados en dispositivos físicos.
+- **Widgets:** hay extensiones WidgetKit para Watch, iPhone y Mac. El widget de Mac muestra esa Mac y el último inventario sincronizado desde el iPhone; la copia remota vence después de 30 días sin sincronización.
+- **Red local Mac–iPhone:** permite emparejar varias Macs con claves independientes, rotar la clave de una Mac y sincronizar el inventario cifrado mientras las apps están activas. El flujo todavía requiere validación en Wi-Fi físico.
+- **Historial:** guarda lecturas recibidas localmente durante un máximo de 30 días y ofrece gráficos de 24 horas/7 días. No crea muestras durante periodos sin lecturas.
+- **Recuperación local:** la lista usa un archivo versionado, copia de seguridad y recuperación por registro cuando un dato está dañado.
 - **Alertas:** notificaciones locales por umbral, evaluadas cuando llega una lectura.
 - No se implementó lectura de AirPods ni sincronización con servicios externos. Una lectura ausente permanece ausente; la app no la presenta como 0 %.
 - La compilación de las extensiones no confirma la firma ni el acceso a App Groups en un Personal Team. Revisá [Instalación](Documentation/INSTALLATION.md) y [Firma](Documentation/SIGNING.md) antes de instalar en hardware.

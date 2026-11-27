@@ -77,6 +77,67 @@ struct BatteryDeviceTests {
         #expect(throws: BatteryWireError.self) { try BatteryWire.open(BatteryReadRequest.self, from: tampered, using: key) }
     }
 
+    @Test("el sobre de sincronización acepta el inventario válido y rechaza identidades falsas")
+    func validateSyncSnapshot() throws {
+        let phone = BatteryDevice.local(id: "iphone.local", name: "iPhone", kind: .iphone, level: 70, condition: .discharging, source: "UIDevice")
+        let watch = BatteryDevice.local(id: "watch.local", name: "Apple Watch", kind: .watch, level: 50, condition: .charging, source: "WKInterfaceDevice")
+        let macID = "mac.\(UUID().uuidString.lowercased())"
+        let mac = BatteryDevice.local(id: macID, name: "Mac", kind: .mac, level: 90, condition: .charging, source: "IOKit")
+        let valid = try BatteryWire.validatedDeviceSnapshot([phone, watch, mac], excluding: "mac.other")
+        #expect(valid.map(\.id) == [phone.id, watch.id, mac.id])
+        #expect(throws: BatteryWireError.self) {
+            try BatteryWire.validatedDeviceSnapshot([phone, phone], excluding: "mac.other")
+        }
+        #expect(throws: BatteryWireError.self) {
+            try BatteryWire.validatedDeviceSnapshot([phone], excluding: "iphone.local")
+        }
+        let oversized = (0..<65).map { index in
+            BatteryDevice.local(id: "unknown.\(index)", name: "Device", kind: .accessory, level: 20, condition: .unknown, source: "test")
+        }
+        #expect(throws: BatteryWireError.self) {
+            try BatteryWire.validatedDeviceSnapshot(oversized, excluding: "mac.other")
+        }
+    }
+
+    @Test("la solicitud conserva compatibilidad con clientes antiguos y cifra el cliente nuevo")
+    func requestCompatibilityAndClientIdentity() throws {
+        let oldRequest = BatteryReadRequest(requestID: UUID(), nonce: UUID(), sequence: 1, operation: "readBattery")
+        let (code, key) = BatteryWire.newKey()
+        let oldData = try BatteryWire.seal(oldRequest, using: key)
+        let oldDecoded = try BatteryWire.open(BatteryReadRequest.self, from: oldData, using: BatteryWire.key(fromBase64: code))
+        #expect(oldDecoded.clientID == nil)
+
+        let clientID = UUID().uuidString
+        let newRequest = BatteryReadRequest(requestID: UUID(), nonce: UUID(), sequence: 2, operation: "readBattery", clientID: clientID)
+        let newData = try BatteryWire.seal(newRequest, using: key)
+        let newDecoded = try BatteryWire.open(BatteryReadRequest.self, from: newData, using: key)
+        #expect(newDecoded.clientID == clientID)
+        #expect(BatteryMacIdentity.clientSequenceAccount(for: clientID) != BatteryMacIdentity.clientSequenceAccount(for: UUID().uuidString))
+        let (_, wrongKey) = BatteryWire.newKey()
+        #expect(throws: BatteryWireError.self) {
+            try BatteryWire.open(BatteryReadRequest.self, from: newData, using: wrongKey)
+        }
+    }
+
+    @Test("el protocolo cifra la sincronización completa y su confirmación")
+    func encryptedInventorySync() throws {
+        let phone = BatteryDevice.local(id: "iphone.local", name: "iPhone", kind: .iphone, level: 70, condition: .discharging, source: "UIDevice")
+        let watch = BatteryDevice.local(id: "watch.local", name: "Apple Watch", kind: .watch, level: 50, condition: .charging, source: "WKInterfaceDevice")
+        let (code, key) = BatteryWire.newKey()
+        let request = BatteryReadRequest(
+            requestID: UUID(), nonce: UUID(), sequence: 3, operation: "syncDevices",
+            clientID: UUID().uuidString, devices: [phone, watch]
+        )
+        let decodedRequest = try BatteryWire.open(BatteryReadRequest.self, from: BatteryWire.seal(request, using: key), using: BatteryWire.key(fromBase64: code))
+        #expect(decodedRequest.operation == "syncDevices")
+        #expect(decodedRequest.devices == [phone, watch])
+
+        let response = BatteryReadResponse(requestID: request.requestID, nonce: request.nonce, device: nil, acceptedDeviceCount: 2)
+        let decodedResponse = try BatteryWire.open(BatteryReadResponse.self, from: BatteryWire.seal(response, using: key), using: key)
+        #expect(decodedResponse.device == nil)
+        #expect(decodedResponse.acceptedDeviceCount == 2)
+    }
+
     @Test("el nonce repetido se rechaza y los anteriores vencen al superar la ventana")
     func replayProtection() {
         var window = BatteryReplayWindow(capacity: 2)

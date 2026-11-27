@@ -1,11 +1,11 @@
 # Limitaciones conocidas
 
-- **Red local:** existe Bonjour y un canal AES-GCM con pareo manual; falta probarlo en Wi-Fi real, probar rechazo de clientes no pareados en hardware y añadir una interfaz de rotación/revocación de clave. La Mac debe estar despierta.
-- **AirPods Pro:** no hay integración. CoreBluetooth permite consultar servicios GATT expuestos por un periférico, pero Apple no documenta una API pública de AirPods que garantice nivel separado de los auriculares y estuche ni su estado de carga. No se inspeccionan APIs privadas ni protocolos propietarios.
-- **Widgets/complicaciones:** hay targets WidgetKit para Watch, iPhone y Mac, con configuración de dispositivo y timeline. El Mac solo aporta su propia lectura; no recibe aún el inventario del iPhone. Los perfiles App Group iOS/macOS y el widget visible en cada dispositivo requieren validación firmada. WidgetKit no promete actualización continua.
-- **Personal Team:** la firma no fue realizada en este entorno. La instalación gratuita requiere renovar perfiles cada siete días según la documentación vigente de Apple.
-- **Dispositivos:** no hay iPhone/Watch físicos conectados. El Mac anfitrión es un MacBook Pro M5 Pro; la app arrancó allí, pero no se verificó la lectura mostrada en su menú. WatchConnectivity, suspensión/reactivación y reinstalación requieren pruebas adicionales.
-- **Alertas:** se evalúan solo cuando la app recibe una lectura; iOS no garantiza ejecución periódica de fondo.
-- **Inicio de sesión Mac:** la opción existe con SMAppService, pero requiere probar la aprobación en una app firmada y autorización en System Settings.
-- **Consumo:** no se midió con Instruments. No hay sondeo continuo de red ni tareas persistentes.
-- **Localización:** hay recursos básicos `es-AR` y `en`; aún falta revisar todas las cadenas e interpolaciones con hablantes nativos.
+- **Red local:** el código admite varias Macs, claves independientes, rotación de clave y sincronización cifrada del inventario. La lectura y sincronización aún deben validarse entre equipos en Wi-Fi real; la Mac debe estar despierta y ambas apps activas para actualizar el widget.
+- **Widgets:** WidgetKit controla sus propios tiempos de recarga. No hay actualización en tiempo real garantizada. El widget de Mac conserva el snapshot remoto hasta 30 días sin sincronización.
+- **Firma:** los grupos App Group iOS/macOS compilan en simulador, pero el Personal Team y el acceso firmado al contenedor no se validaron en equipos físicos.
+- **Dispositivos:** no hay iPhone ni Watch físicos disponibles en este entorno. WatchConnectivity, widgets instalados, modo avión, suspensión/reactivación y reinstalación necesitan prueba física.
+- **Historial:** se guarda localmente, con retención de hasta 30 días. El historial solo crece cuando se reciben lecturas; no crea datos mientras la app está suspendida.
+- **Alertas:** se evalúan cuando BatteryHub recibe una lectura; iOS no garantiza ejecución periódica en segundo plano.
+- **AirPods Pro:** no hay integración. Apple no documenta una API pública que garantice el nivel por auricular y estuche; no se inspeccionan APIs privadas ni protocolos propietarios.
+- **Inicio de sesión Mac:** usa `SMAppService`; falta probar aprobación en una app firmada y autorización en System Settings.
+- **Consumo y localización:** no se midió con Instruments; hay recursos `es-AR` y `en`, aún requieren revisión completa de textos e interpolaciones.

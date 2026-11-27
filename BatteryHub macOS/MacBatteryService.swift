@@ -8,10 +8,10 @@ import Observation
 final class MacBatteryService {
     private(set) var isEnabled = false
     private(set) var errorMessage: String?
-    let pairingCode: String
-    private let keyIsPersistent: Bool
+    private(set) var pairingCode: String
+    private(set) var keyIsPersistent: Bool
     private let monitor: MacBatteryMonitor
-    @ObservationIgnored private let key: SymmetricKey
+    @ObservationIgnored private var key: SymmetricKey
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private let queue = DispatchQueue(label: "BatteryHub.local-service", qos: .utility)
     @ObservationIgnored private var replayWindow = BatteryReplayWindow()
@@ -46,7 +46,13 @@ final class MacBatteryService {
         }
         do {
             let newListener = try NWListener(using: .tcp)
-            newListener.service = NWListener.Service(name: Host.current().localizedName ?? "BatteryHub Mac", type: "_batteryhub._tcp")
+            newListener.newConnectionLimit = 8
+            newListener.service = NWListener.Service(
+                name: Host.current().localizedName ?? "BatteryHub Mac",
+                type: "_batteryhub._tcp",
+                domain: nil,
+                txtRecord: NWTXTRecord(["device-id": monitor.deviceID])
+            )
             newListener.newConnectionHandler = { [weak self] connection in
                 Task { @MainActor in self?.accept(connection) }
             }
@@ -56,6 +62,7 @@ final class MacBatteryService {
                         self?.errorMessage = error.localizedDescription
                         self?.isEnabled = false
                         self?.listener = nil
+                        UserDefaults.standard.set(false, forKey: "localBatterySharingEnabled")
                     }
                 }
             }
@@ -73,6 +80,18 @@ final class MacBatteryService {
         listener?.cancel()
         listener = nil
         isEnabled = false
+    }
+
+    func rotatePairingCode() {
+        let generated = BatteryWire.newKey()
+        guard BatteryKeychain.write(generated.text, service: "franco28.BatteryHub.macOS", account: "local-pairing") else {
+            errorMessage = "No se pudo guardar la nueva clave en Keychain. La clave anterior sigue activa."
+            return
+        }
+        pairingCode = generated.text
+        key = generated.key
+        keyIsPersistent = true
+        errorMessage = nil
     }
 
     private func accept(_ connection: NWConnection) {
@@ -102,15 +121,42 @@ final class MacBatteryService {
         do {
             let request = try BatteryWire.open(BatteryReadRequest.self, from: data, using: key)
             let sequenceService = "franco28.BatteryHub.macOS"
-            let lastSequence = UInt64(BatteryKeychain.read(service: sequenceService, account: "client-sequence") ?? "0") ?? 0
-            guard request.operation == "readBattery", request.sequence > lastSequence,
+            let sequenceAccount: String
+            if let clientID = request.clientID {
+                guard let uuid = UUID(uuidString: clientID) else { connection.cancel(); return }
+                sequenceAccount = BatteryMacIdentity.clientSequenceAccount(for: uuid.uuidString)
+            } else {
+                sequenceAccount = "client-sequence"
+            }
+            let lastSequence = UInt64(BatteryKeychain.read(service: sequenceService, account: sequenceAccount) ?? "0") ?? 0
+            guard request.sequence > lastSequence,
                   replayWindow.accept(request.nonce),
-                  BatteryKeychain.write(String(request.sequence), service: sequenceService, account: "client-sequence") else {
+                  BatteryKeychain.write(String(request.sequence), service: sequenceService, account: sequenceAccount) else {
                 connection.cancel()
                 return
             }
-            monitor.refresh()
-            let response = BatteryReadResponse(requestID: request.requestID, nonce: request.nonce, device: monitor.device)
+            let response: BatteryReadResponse
+            switch request.operation {
+            case "readBattery" where request.devices == nil:
+                monitor.refresh()
+                response = BatteryReadResponse(requestID: request.requestID, nonce: request.nonce, device: monitor.device)
+            case "syncDevices":
+                guard let devices = request.devices,
+                      let validated = try? BatteryWire.validatedDeviceSnapshot(
+                        devices.filter { $0.id != monitor.deviceID },
+                        excluding: monitor.deviceID
+                      ) else {
+                    connection.cancel()
+                    return
+                }
+                BatteryWidgetSnapshotStore.saveRemoteDevices(validated)
+                monitor.history.record(validated)
+                monitor.refresh()
+                response = BatteryReadResponse(requestID: request.requestID, nonce: request.nonce, device: nil, acceptedDeviceCount: validated.count)
+            default:
+                connection.cancel()
+                return
+            }
             var payload = try BatteryWire.seal(response, using: key)
             payload.append(10)
             connection.send(content: payload, completion: .contentProcessed { _ in connection.cancel() })

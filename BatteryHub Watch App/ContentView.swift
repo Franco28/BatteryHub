@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct ContentView: View {
@@ -27,7 +28,7 @@ struct ContentView: View {
             }
             .navigationTitle("Baterías")
             .navigationDestination(for: String.self) { id in
-                if let device = model.devices.first(where: { $0.id == id }) { WatchDeviceDetail(device: device) }
+                if let device = model.devices.first(where: { $0.id == id }) { WatchDeviceDetail(device: device, history: model.history) }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -96,16 +97,55 @@ private struct WatchDeviceRow: View {
 
 private struct WatchDeviceDetail: View {
     let device: BatteryDevice
+    let history: BatteryHistoryStore
+    @State private var showingWeek = false
+
+    private var readings: [BatteryHistorySample] {
+        history.readings(for: device.id, since: .now.addingTimeInterval(showingWeek ? -7 * 24 * 60 * 60 : -24 * 60 * 60))
+    }
+
     var body: some View {
-        VStack(spacing: 8) {
+        ScrollView {
+          VStack(spacing: 8) {
             Image(systemName: device.kind.symbol).font(.largeTitle)
             Text(device.name).font(.headline)
             Text(device.percentageText).font(.system(size: 36, weight: .semibold, design: .rounded).monospacedDigit())
             Text(device.condition.title).font(.caption)
             Text(device.lastReadAt?.formatted(.relative(presentation: .named)) ?? "Sin lectura")
                 .font(.caption2).foregroundStyle(.secondary)
+            if device.isStale {
+                Label("Lectura desactualizada", systemImage: "clock.badge.exclamationmark")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack {
+                Text("Historial").font(.caption.weight(.semibold))
+                Spacer()
+                Button("24 h") { showingWeek = false }.disabled(!showingWeek)
+                Button("7 d") { showingWeek = true }.disabled(showingWeek)
+            }
+            if readings.isEmpty {
+                Text("Sin historial todavía").font(.caption2).foregroundStyle(.secondary)
+            } else {
+                Chart(readings) { reading in
+                    LineMark(x: .value("Hora", reading.recordedAt), y: .value("Batería", reading.level))
+                        .foregroundStyle(.green)
+                    AreaMark(x: .value("Hora", reading.recordedAt), y: .value("Batería", reading.level))
+                        .foregroundStyle(.green.opacity(0.12))
+                    PointMark(x: .value("Hora", reading.recordedAt), y: .value("Batería", reading.level))
+                        .foregroundStyle(.green)
+                }
+                .chartYScale(domain: 0...100)
+                .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
+                .frame(height: 80)
+            }
+            if let notice = history.persistenceNotice {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                    .font(.caption2).foregroundStyle(.secondary)
+                Button("Listo") { history.dismissPersistenceNotice() }
+            }
+          }
+          .padding()
         }
-        .multilineTextAlignment(.center).padding()
-        .accessibilityElement(children: .combine)
+        .multilineTextAlignment(.center)
     }
 }

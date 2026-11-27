@@ -18,7 +18,9 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section("Dispositivos") {
-                    ForEach(devices) { device in DeviceRow(device: device) }
+                    ForEach(devices) { device in
+                        NavigationLink(value: device.id) { DeviceRow(device: device) }
+                    }
                         .onDelete { offsets in offsets.map { devices[$0] }.forEach(model.remove) }
                 }
                 Section("Mac en la red local") {
@@ -29,13 +31,34 @@ struct ContentView: View {
                         SecureField("Clave de pareo de la Mac", text: $model.pairingCode)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         ForEach(model.discovery.devices) { mac in
-                            Button { pendingConnection = mac } label: {
-                                Label(model.isConnecting ? "Conectando…" : (model.hasSavedPairing ? "Actualizar \(mac.name)" : "Pareo y lectura: \(mac.name)"), systemImage: "laptopcomputer.and.iphone")
+                            VStack(alignment: .leading, spacing: 6) {
+                                Button { pendingConnection = mac } label: {
+                                    Label(model.isConnecting ? "Conectando…" : (model.hasSavedPairing(for: mac) ? "Leer batería: \(mac.name)" : "Emparejar y leer: \(mac.name)"), systemImage: "laptopcomputer.and.iphone")
+                                }
+                                .disabled(model.isConnecting || (model.pairingCode.isEmpty && !model.hasSavedPairing(for: mac)))
+                                if model.hasSavedPairing(for: mac), mac.deviceID != nil {
+                                    Button {
+                                        Task { await model.syncInventory(to: mac) }
+                                    } label: {
+                                        Label("Sincronizar dispositivos con esta Mac", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                            .font(.footnote)
+                                    }
+                                    .disabled(model.isConnecting)
+                                }
                             }
-                            .disabled(model.isConnecting || (model.pairingCode.isEmpty && !model.hasSavedPairing))
                         }
                     }
                     if let status = model.pairingStatus { Text(status).font(.caption).foregroundStyle(.secondary) }
+                }
+                if let notice = model.store.persistenceNotice ?? model.history.persistenceNotice {
+                    Section("Datos locales") {
+                        Label(notice, systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Listo") {
+                            model.store.dismissPersistenceNotice()
+                            model.history.dismissPersistenceNotice()
+                        }
+                    }
                 }
                 Section {
                     Label("El iPhone comparte las últimas lecturas con el Watch cuando WatchConnectivity está disponible.", systemImage: "applewatch")
@@ -51,6 +74,11 @@ struct ContentView: View {
                         .accessibilityLabel("Configurar notificaciones")
                 }
             }
+            .navigationDestination(for: String.self) { id in
+                if let device = devices.first(where: { $0.id == id }) {
+                    BatteryDeviceDetailView(device: device, history: model.history)
+                }
+            }
             .sheet(isPresented: $showingSettings) { AlertSettingsView(alerts: model.alerts, devices: devices) }
             .task { model.refresh() }
             .task(id: pendingConnection?.id) {
@@ -59,6 +87,9 @@ struct ContentView: View {
                 if self.pendingConnection?.id == pendingConnection.id { self.pendingConnection = nil }
             }
             .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
+            .onChange(of: model.discovery.devices.map(\.id)) { _, _ in
+                Task { await model.synchronizeKnownMacs() }
+            }
             .onChange(of: model.battery.device) { _, _ in model.saveCurrent() }
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in model.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in model.refresh() }
@@ -115,5 +146,22 @@ private struct DeviceRow: View {
     private var timestamp: String {
         guard let date = device.lastReadAt else { return device.availability == .unsupported ? "Información no disponible" : "Sin lectura" }
         return device.isStale ? "Actualizado \(date.formatted(.relative(presentation: .named))) · desactualizado" : "Actualizado \(date.formatted(.relative(presentation: .named)))"
+    }
+}
+
+private struct BatteryDeviceDetailView: View {
+    let device: BatteryDevice
+    let history: BatteryHistoryStore
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                DeviceRow(device: device)
+                BatteryHistoryChart(deviceID: device.id, history: history)
+            }
+            .padding()
+        }
+        .navigationTitle(device.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

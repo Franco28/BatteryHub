@@ -1,27 +1,30 @@
 # Arquitectura
 
-## Targets y flujo
+## Targets y datos
 
-El proyecto Xcode contiene `BatteryHub` (iOS), `BatteryHub iOS Widget`, `BatteryHub Watch App`, `BatteryHub Watch Widget`, `BatteryHub macOS` y `BatteryHub macOS Widget`. `Shared/BatteryDevice.swift` define el modelo Codable con estado de batería, disponibilidad, origen y marcas de tiempo. `Shared/BatteryWidgetSnapshotStore.swift` publica snapshots locales al grupo de cada plataforma; `BatteryHub Widget Shared/BatteryWidgets.swift` comparte la UI y el proveedor de timeline entre las tres extensiones. Las fuentes de batería permanecen dentro de cada app target.
+El proyecto Xcode contiene las apps de iOS, watchOS y macOS y sus tres extensiones WidgetKit. `Shared/BatteryDevice.swift` define el modelo común y valida porcentajes, identidad y origen al decodificar. Las fuentes concretas de batería quedan dentro de cada target de plataforma.
 
-En iOS, `PhoneBatteryMonitor` consulta `UIDevice`; `BatteryStore` conserva un JSON pequeño en Application Support; `MacDiscovery` busca el servicio Bonjour de la Mac y `MacBatteryClient` solicita una lectura cifrada; `PhoneWatchBridge` publica el estado mediante `WCSession.updateApplicationContext` y acepta la última lectura local del Watch. WatchConnectivity es oportunista, por lo que ambos dispositivos conservan su snapshot aunque la entrega se demore.
+`BatteryStore` mantiene la lista del iPhone como archivo JSON versionado en Application Support. Admite el formato anterior, conserva una copia previa y rescata registros válidos de archivos parcialmente dañados. `BatteryHistoryStore` guarda localmente hasta 30 días de muestras recibidas, deduplica lecturas iguales muy cercanas y limita el total almacenado.
 
-En watchOS, `WatchBatteryModel` lee la batería del reloj con `WKInterfaceDevice`, combina esas lecturas locales con el último contexto del iPhone y permite ordenar dispositivos. El botón de actualización solicita una lectura inmediata al iPhone cuando el counterpart está disponible; si no, conserva el último contexto recibido. En macOS, `MacBatteryMonitor` lee `IOPowerSources` desde IOKit al inicio, ante notificaciones del sistema y a pedido; la UI aparece en `MenuBarExtra`. `MacBatteryService` publica Bonjour únicamente cuando la persona activa Compartir; atiende solicitudes pequeñas con timeout y contesta solo si AES-GCM autentica la clave de pareo. La opción de inicio de sesión usa `SMAppService.mainApp` y requiere aprobación del usuario en macOS.
+Los targets de cada plataforma escriben snapshots en su App Group para el widget. El Mac mezcla su lectura local con el último inventario recibido del iPhone; elimina la copia remota tras 30 días sin sincronización. Widgets y gráficos muestran muestras con su fecha y no generan lecturas si la plataforma no entregó datos.
 
-En iOS, `BatteryAlerts` permite configurar un umbral por dispositivo y solicita permiso al habilitar notificaciones locales. Deduplica alertas de batería baja/crítica y carga completa. Las alertas se evalúan al recibir una lectura; no implican ejecución continua en segundo plano.
+## Flujo por plataforma
 
-El Watch, iPhone y Mac escriben un snapshot JSON en el App Group de su plataforma. Los widgets de Watch e iPhone leen la lista que conoce cada app; el Mac actualmente conoce su propia batería y su widget muestra esa lectura local. Cada widget permite seleccionar un dispositivo mediante App Intents o mostrar varios. La app pide nuevos timelines al cambiar el snapshot; WidgetKit conserva el control sobre cuándo se muestran.
+- **iOS:** `PhoneBatteryMonitor` consulta `UIDevice`; `PhoneModel` coordina persistencia, alertas, el bridge WatchConnectivity y el cliente Bonjour. Sincroniza el inventario al emparejar, al recibir lecturas con la app activa y a pedido.
+- **watchOS:** `WatchBatteryModel` consulta `WKInterfaceDevice`, combina el último contexto recibido del iPhone, guarda el historial local y permite solicitar una actualización inmediata cuando el counterpart es alcanzable.
+- **macOS:** `MacBatteryMonitor` observa `IOPowerSources`, mantiene el historial local y publica una identidad UUID no secreta por TXT Bonjour. `MacBatteryService` escucha solo cuando la persona activa compartir, recibe lecturas o snapshots autenticados, y publica estos últimos para el widget.
 
-## Fronteras actuales
+WatchConnectivity puede diferir entregas; WidgetKit decide el momento efectivo de recarga. Ninguno de los dos se presenta como transmisión continua.
 
-El protocolo local está implementado con AES-GCM y datos autenticados. El código de pareo es secreto aleatorio de 256 bits y se transfiere manualmente fuera de banda; `BatteryWire` cifra la petición y la respuesta. `BatteryFrameBuffer` reconstruye frames delimitados por LF sin asumir que un `receive` de TCP equivale a un mensaje y aplica un límite de tamaño. El servidor conserva la última secuencia en Keychain y una ventana de nonces recientes para rechazar repetición. La configuración local no se probó todavía sobre una red Wi-Fi física.
+## Red local y claves
 
-Los App Groups están asignados a cada app y extensión de widgets; el grupo watchOS existente permanece separado. Apple documenta que el grupo watchOS no depende de membresía paga y que las extensiones de widget comparten datos con su app por un contenedor de grupo. La firma de los grupos iOS/macOS se compila en simulador, pero el perfil Personal Team y el acceso efectivo al contenedor deben comprobarse al ejecutar en equipos firmados.
+Cada Mac anuncia su UUID estable para distinguir equipos con nombres iguales. Las claves de pareo son independientes por Mac, se guardan en Keychain y se copian manualmente. Las peticiones AES-GCM incluyen UUID de cliente, nonce, identificador de solicitud y secuencia monotónica persistida por cliente. La Mac limita conexiones y tamaño de frame, valida snapshots y acepta las operaciones `readBattery` y `syncDevices`.
+
+Rotar la clave de una Mac invalida todas las copias anteriores para ese equipo. Eliminar el registro en el iPhone elimina su clave local, pero la revocación de copias requiere rotar en la Mac. Wi-Fi real y perfiles App Group firmados aún requieren pruebas físicas.
 
 ## Decisiones
 
-- Persistencia JSON atómica, suficiente para la lista pequeña de un usuario.
-- El porcentaje es opcional y se valida en 0...100.
-- La ausencia de soporte se distingue de desconexión y de una lectura antigua.
-- No se mantiene una tarea de red en segundo plano ni se solicita impedir la suspensión.
-- Swift Package Manager expone el modelo para las pruebas; el proyecto Xcode compila directamente la carpeta `Shared` en cada aplicación.
+- API públicas de Apple, Swift 6, SwiftUI y concurrencia estructurada.
+- Sin servicios externos, telemetría, sondeo continuo ni muestras sintéticas.
+- Porcentaje `nil` para lectura ausente; `0` solo para una lectura real.
+- Persistencia pequeña con recuperación local en vez de sincronización en la nube.

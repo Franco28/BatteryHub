@@ -5,10 +5,15 @@ import Observation
 @MainActor
 @Observable
 final class MacBatteryMonitor {
-    private(set) var device = BatteryDevice.local(id: "mac.local", name: Host.current().localizedName ?? "Mac", kind: .mac, level: nil, condition: .unknown, source: "IOKit Power Sources")
+    let deviceID: String
+    let history = BatteryHistoryStore()
+    private(set) var device: BatteryDevice
     @ObservationIgnored nonisolated(unsafe) private var notificationSource: CFRunLoopSource?
 
     init() {
+        let stableID = BatteryMacIdentity.persistentUUID(key: BatteryMacIdentity.macDeviceDefaultsKey)
+        deviceID = BatteryMacIdentity.deviceID(for: stableID)
+        device = .local(id: deviceID, name: Host.current().localizedName ?? "Mac", kind: .mac, level: nil, condition: .unknown, source: "IOKit Power Sources")
         notificationSource = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
             let monitor = Unmanaged<MacBatteryMonitor>.fromOpaque(context).takeUnretainedValue()
@@ -32,8 +37,9 @@ final class MacBatteryMonitor {
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef],
               let source = sources.first,
               let details = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any] else {
-            device = .local(id: "mac.local", name: Host.current().localizedName ?? "Mac", kind: .mac, level: nil, condition: .unknown, source: "IOKit Power Sources")
-            BatteryWidgetSnapshotStore.save([device])
+            device = .local(id: deviceID, name: Host.current().localizedName ?? "Mac", kind: .mac, level: nil, condition: .unknown, source: "IOKit Power Sources")
+            history.record([device])
+            BatteryWidgetSnapshotStore.saveMacSnapshot(local: device)
             return
         }
 
@@ -48,7 +54,8 @@ final class MacBatteryMonitor {
         else if stateText == kIOPSACPowerValue { condition = .pluggedIn }
         else if level != nil { condition = .discharging }
         else { condition = .unknown }
-        device = .local(id: "mac.local", name: Host.current().localizedName ?? "Mac", kind: .mac, level: level, condition: condition, source: "IOKit Power Sources")
-        BatteryWidgetSnapshotStore.save([device])
+        device = .local(id: deviceID, name: Host.current().localizedName ?? "Mac", kind: .mac, level: level, condition: condition, source: "IOKit Power Sources")
+        history.record([device])
+        BatteryWidgetSnapshotStore.saveMacSnapshot(local: device)
     }
 }

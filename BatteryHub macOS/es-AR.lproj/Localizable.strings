@@ -13,3 +13,13 @@
 "Salir de BatteryHub" = "Salir de BatteryHub";
 "Esta Mac no informa una batería integrada." = "Esta Mac no informa una batería integrada.";
 "Iniciar al iniciar sesión" = "Iniciar al iniciar sesión";
+"Historial" = "Historial";
+"Intervalo" = "Intervalo";
+"24 h" = "24 h";
+"7 días" = "7 días";
+"El historial se completa cuando BatteryHub recibe lecturas." = "El historial se completa cuando BatteryHub recibe lecturas.";
+"Cambiar clave de pareo…" = "Cambiar clave de pareo…";
+"¿Cambiar la clave de esta Mac?" = "¿Cambiar la clave de esta Mac?";
+"Cambiar clave" = "Cambiar clave";
+"Cancelar" = "Cancelar";
+"Los iPhone que usaban la clave anterior deberán emparejarse de nuevo con esta Mac." = "Los iPhone que usaban la clave anterior deberán emparejarse de nuevo con esta Mac.";

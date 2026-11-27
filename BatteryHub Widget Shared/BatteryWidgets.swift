@@ -86,7 +86,6 @@ struct BatteryWidgetEntryView: View {
     let entry: BatteryWidgetEntry
 
     private var shownDevices: [BatteryDevice] {
-        if let selected = entry.selectedDevice { return [selected] }
         let limit: Int
         switch family {
         case .systemSmall, .accessoryCircular, .accessoryInline: limit = 1
@@ -94,7 +93,7 @@ struct BatteryWidgetEntryView: View {
         case .systemLarge: limit = 5
         default: limit = 8
         }
-        return Array(entry.devices.prefix(limit))
+        return BatteryWidgetSelection.devices(from: entry.devices, selectedID: entry.selectedDeviceID, limit: limit)
     }
 
     var body: some View {

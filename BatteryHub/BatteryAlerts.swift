@@ -40,30 +40,26 @@ final class BatteryAlerts {
     func inspect(_ device: BatteryDevice) {
         guard isEnabled, let level = device.level else { return }
         let key = "batteryAlert.\(device.id)."
-        let threshold = threshold(for: device.id)
-        if level <= 10 {
-            if !defaults.bool(forKey: key + "critical") {
-                notify(id: key + "critical", title: "Batería crítica", body: "\(device.name) tiene \(level)% de batería.")
-                defaults.set(true, forKey: key + "critical")
-            }
-            defaults.set(true, forKey: key + "low")
-        } else if level <= threshold {
-            if !defaults.bool(forKey: key + "low") {
+        var state = BatteryAlertState(
+            lowSent: defaults.bool(forKey: key + "low"),
+            criticalSent: defaults.bool(forKey: key + "critical"),
+            fullSent: defaults.bool(forKey: key + "full")
+        )
+        let events = BatteryAlertPolicy.evaluate(level: level, condition: device.condition, threshold: threshold(for: device.id), state: &state)
+        defaults.set(state.lowSent, forKey: key + "low")
+        defaults.set(state.criticalSent, forKey: key + "critical")
+        defaults.set(state.fullSent, forKey: key + "full")
+
+        for event in events {
+            switch event {
+            case .low:
                 notify(id: key + "low", title: "Batería baja", body: "\(device.name) tiene \(level)% de batería.")
-                defaults.set(true, forKey: key + "low")
-            }
-        } else if level >= threshold + 5 {
-            defaults.set(false, forKey: key + "low")
-        }
-        if level >= 100 && device.condition == .full {
-            if !defaults.bool(forKey: key + "full") {
+            case .critical:
+                notify(id: key + "critical", title: "Batería crítica", body: "\(device.name) tiene \(level)% de batería.")
+            case .full:
                 notify(id: key + "full", title: "Carga completa", body: "\(device.name) terminó de cargar.")
-                defaults.set(true, forKey: key + "full")
             }
-        } else {
-            defaults.set(false, forKey: key + "full")
         }
-        if level >= 15 { defaults.set(false, forKey: key + "critical") }
     }
 
     private func notify(id: String, title: String, body: String) {

@@ -8,6 +8,7 @@ import WatchConnectivity
 final class WatchBatteryModel: NSObject, WCSessionDelegate {
     private(set) var devices: [BatteryDevice] = []
     private(set) var isRefreshing = false
+    let history = BatteryHistoryStore()
 
     override init() {
         super.init()
@@ -76,6 +77,7 @@ final class WatchBatteryModel: NSObject, WCSessionDelegate {
     }
 
     private func persistForWidgets() {
+        history.record(devices)
         BatteryWidgetSnapshotStore.save(devices)
     }
 

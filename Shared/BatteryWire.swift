@@ -11,12 +11,38 @@ nonisolated struct BatteryReadRequest: Codable, Sendable {
     let nonce: UUID
     let sequence: UInt64
     let operation: String
+    let clientID: String?
+    let devices: [BatteryDevice]?
+
+    init(
+        requestID: UUID,
+        nonce: UUID,
+        sequence: UInt64,
+        operation: String,
+        clientID: String? = nil,
+        devices: [BatteryDevice]? = nil
+    ) {
+        self.requestID = requestID
+        self.nonce = nonce
+        self.sequence = sequence
+        self.operation = operation
+        self.clientID = clientID
+        self.devices = devices
+    }
 }
 
 nonisolated struct BatteryReadResponse: Codable, Sendable {
     let requestID: UUID
     let nonce: UUID
-    let device: BatteryDevice
+    let device: BatteryDevice?
+    let acceptedDeviceCount: Int?
+
+    init(requestID: UUID, nonce: UUID, device: BatteryDevice?, acceptedDeviceCount: Int? = nil) {
+        self.requestID = requestID
+        self.nonce = nonce
+        self.device = device
+        self.acceptedDeviceCount = acceptedDeviceCount
+    }
 }
 
 nonisolated enum BatteryWireError: Error {
@@ -25,6 +51,7 @@ nonisolated enum BatteryWireError: Error {
     case authenticationFailed
     case frameTooLarge
     case malformedFrame
+    case invalidDeviceSnapshot
 }
 
 /// Acumula un único frame TCP delimitado por LF; TCP no conserva límites de mensajes.
@@ -66,6 +93,30 @@ nonisolated enum BatteryWire {
     static func key(fromBase64 value: String) throws -> SymmetricKey {
         guard let data = Data(base64Encoded: value.trimmingCharacters(in: .whitespacesAndNewlines)), data.count == 32 else { throw BatteryWireError.invalidKey }
         return SymmetricKey(data: data)
+    }
+
+    static func validatedDeviceSnapshot(_ devices: [BatteryDevice], excluding localMacID: String) throws -> [BatteryDevice] {
+        guard devices.count <= 64 else { throw BatteryWireError.frameTooLarge }
+        var seen = Set<String>()
+        for device in devices {
+            guard device.id != localMacID, seen.insert(device.id).inserted else {
+                throw BatteryWireError.invalidDeviceSnapshot
+            }
+            let identityMatchesKind: Bool
+            switch device.kind {
+            case .iphone: identityMatchesKind = device.id == "iphone.local"
+            case .watch: identityMatchesKind = device.id == "watch.local"
+            case .mac:
+                let stableSuffix = device.id.hasPrefix("mac.") ? String(device.id.dropFirst(4)) : ""
+                identityMatchesKind = device.id == "mac.local" || UUID(uuidString: stableSuffix) != nil
+            case .airpods, .accessory: identityMatchesKind = false
+            }
+            guard identityMatchesKind,
+                  device.level.map({ (0...100).contains($0) }) ?? true else {
+                throw BatteryWireError.invalidDeviceSnapshot
+            }
+        }
+        return devices
     }
 
     static func newKey() -> (text: String, key: SymmetricKey) {

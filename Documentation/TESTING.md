@@ -2,20 +2,21 @@
 
 ## Ejecutadas
 
-`./scripts/test.sh` ejecuta ocho casos Swift Testing para validación del porcentaje, diferencia entre 0 % y ausencia de dato, estados y serialización JSON, autenticación AES-GCM/tamper, rechazo de nonces repetidos y reconstrucción/límites de frames TCP.
+`./scripts/test.sh` ejecuta 23 pruebas Swift Testing para:
 
-`./scripts/build.sh` compila iOS Simulator, macOS y watchOS Simulator con firma desactivada.
+- lecturas válidas/ausentes, identidad y validación al decodificar;
+- cifrado AES-GCM, cliente y solicitudes antiguas, sincronización de inventario y rechazo de claves incorrectas;
+- límites de snapshots, selección y tamaño de widgets;
+- deduplicación, histéresis y reinicio de alertas;
+- identidad estable y cuentas de pareo separadas por Mac;
+- persistencia versionada, migración del formato anterior, recuperación desde backup y rescate de registros válidos;
+- historial, deduplicación, retención y persistencia;
+- protección contra replay y frames TCP fragmentados, grandes o malformados.
 
-El build incorpora `BatteryHub iOS Widget` en la app iOS, `BatteryHub macOS Widget` en la app Mac y `BatteryHub Watch Widget` en el companion. Se instaló y lanzó la app iOS en el simulador iPhone 18 Pro después de agregar su extensión; no se probó la colocación/configuración desde la galería de widgets.
+`./scripts/build.sh` compiló correctamente iOS Simulator, macOS y watchOS Simulator con firma desactivada usando Xcode 27.2 y SDK 27.2.
 
-También se ejecutó `xcodebuild analyze` para los targets iOS, macOS y watchOS; los tres análisis finalizaron sin errores ni advertencias.
+## Pendiente en hardware
 
-La última ejecución local usó Xcode 27.2 y los SDK/simuladores 27.2. Los mínimos de despliegue siguen siendo iOS 17, watchOS 10 y macOS 14; esa decisión de compatibilidad no limita la compilación ni el uso de las APIs públicas actuales en los sistemas 27.
+No hay pruebas UI automatizadas ni iPhone/Watch físicos conectados. Deben verificarse en equipos emparejados: Bonjour entre Macs, parear dos Macs, rotar la clave y volver a emparejar, cliente sin clave válida, sincronización del inventario al widget Mac, expiración tras 30 días, modo avión, permiso de red local, bloqueo del iPhone, suspensión de Mac y acceso a App Groups firmado.
 
-Se instalaron y lanzaron manualmente la app iOS en el simulador iPhone 18 Pro y el target watchOS en el simulador Series 12. El simulador reportó la batería como desconocida y la UI mostró “—” correctamente. La app de macOS también arrancó en el MacBook Pro M5 Pro anfitrión; `pmset -g batt` reportó la batería interna, pero no se capturó una lectura desde la interfaz de BatteryHub. No se pudo emparejar ese simulador Watch porque ya había agotado su cupo de emparejamientos; WatchConnectivity no quedó probado.
-
-## Pendientes
-
-No hay pruebas UI automatizadas ni iPhone/Watch físicos conectados. Deben verificarse en equipos emparejados: entrega de snapshots en ambas direcciones, bloqueo del iPhone, modo avión, pérdida de conexión, permiso de red local, descubrimiento Bonjour, lectura Mac-iPhone, clave incorrecta, repetición de un frame, suspensión de Mac, perfil gratuito vencido y reinstalación conservando datos.
-
-Las pruebas de integración de descubrimiento, pareo, cifrado y lectura Mac-iPhone están pendientes de hardware y red real; por eso el prototipo no se presenta como integración lista para uso. WidgetKit compila y se embebe dentro del target del Watch, pero la vista en esfera, la configuración, el presupuesto de timeline y el App Group firmado aún requieren un Apple Watch físico. Tampoco se hicieron pruebas de AirPods, alertas del centro de notificaciones ni registro de inicio de sesión en macOS.
+También requieren prueba física WatchConnectivity y refresco de widgets desde sus galerías. Las pruebas unitarias del protocolo y la compilación no sustituyen la verificación de la red local ni de los perfiles Personal Team.
