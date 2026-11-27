@@ -2,7 +2,6 @@ import Foundation
 import UIKit
 
 @MainActor
-@Observable
 final class PhoneBatteryMonitor {
     private(set) var device: BatteryDevice
 

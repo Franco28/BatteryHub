@@ -9,8 +9,8 @@ struct ContentView: View {
 
     private var devices: [BatteryDevice] {
         var all = model.store.devices
-        if let index = all.firstIndex(where: { $0.id == model.battery.device.id }) { all[index] = model.battery.device }
-        else { all.append(model.battery.device) }
+        if let index = all.firstIndex(where: { $0.id == model.phoneBatteryDevice.id }) { all[index] = model.phoneBatteryDevice }
+        else { all.append(model.phoneBatteryDevice) }
         return all.sorted { $0.kind.rawValue < $1.kind.rawValue }
     }
 
@@ -90,7 +90,7 @@ struct ContentView: View {
             .onChange(of: model.discovery.devices.map(\.id)) { _, _ in
                 Task { await model.synchronizeKnownMacs() }
             }
-            .onChange(of: model.battery.device) { _, _ in model.saveCurrent() }
+            .onChange(of: model.phoneBatteryDevice) { _, _ in model.saveCurrent() }
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in model.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in model.refresh() }
         }

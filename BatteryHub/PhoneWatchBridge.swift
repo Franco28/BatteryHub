@@ -1,13 +1,6 @@
 import Foundation
 import WatchConnectivity
 
-nonisolated private final class WatchReplyBox: @unchecked Sendable {
-    private let handler: ([String: Any]) -> Void
-
-    init(_ handler: @escaping ([String: Any]) -> Void) { self.handler = handler }
-    func send(devices: Data?) { handler(devices.map { ["devices": $0] } ?? [:]) }
-}
-
 @MainActor
 final class PhoneWatchBridge: NSObject, WCSessionDelegate {
     private let store: BatteryStore
@@ -57,18 +50,18 @@ final class PhoneWatchBridge: NSObject, WCSessionDelegate {
             replyHandler(session.applicationContext)
             return
         }
-        let reply = WatchReplyBox(replyHandler)
-        let latestContext = session.applicationContext["devices"] as? Data
+        // Reply on the WatchConnectivity callback so the non-Sendable handler
+        // never crosses into the main-actor task below.
+        replyHandler(session.applicationContext)
         let watchDeviceData = message["watchDevice"] as? Data
-        Task { @MainActor [weak self, reply, latestContext, watchDeviceData] in
-            guard let self else { reply.send(devices: latestContext); return }
+        Task { @MainActor [weak self, watchDeviceData] in
+            guard let self else { return }
             if let watchDeviceData,
                let watchDevice = try? JSONDecoder().decode(BatteryDevice.self, from: watchDeviceData),
                watchDevice.id == "watch.local", watchDevice.kind == .watch {
                 onWatchDeviceReceived(watchDevice)
             }
             onRefreshRequested()
-            reply.send(devices: try? JSONEncoder().encode(store.devices))
         }
     }
 }

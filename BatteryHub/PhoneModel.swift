@@ -5,7 +5,8 @@ import UIKit
 @MainActor
 @Observable
 final class PhoneModel {
-    let battery = PhoneBatteryMonitor()
+    let battery: PhoneBatteryMonitor
+    private(set) var phoneBatteryDevice: BatteryDevice
     let store = BatteryStore()
     let history = BatteryHistoryStore()
     let discovery = MacDiscovery()
@@ -19,6 +20,9 @@ final class PhoneModel {
     @ObservationIgnored private var lastInventorySyncAt: [String: Date] = [:]
 
     init() {
+        let battery = PhoneBatteryMonitor()
+        self.battery = battery
+        phoneBatteryDevice = battery.device
         pairingClientID = BatteryMacIdentity.persistentUUID(key: BatteryMacIdentity.phoneClientDefaultsKey)
         bridge = nil
         bridge = PhoneWatchBridge(
@@ -26,6 +30,7 @@ final class PhoneModel {
             onRefreshRequested: { [weak self] in
                 guard let self else { return }
                 battery.refresh()
+                phoneBatteryDevice = battery.device
                 saveCurrent()
             },
             onWatchDeviceReceived: { [weak self] device in self?.acceptWatchDevice(device) }
@@ -35,14 +40,15 @@ final class PhoneModel {
 
     func refresh() {
         battery.refresh()
+        phoneBatteryDevice = battery.device
         saveCurrent()
     }
 
     func saveCurrent() {
-        store.upsert(battery.device)
+        store.upsert(phoneBatteryDevice)
         history.record(store.devices)
         BatteryWidgetSnapshotStore.save(store.devices)
-        alerts.inspect(battery.device)
+        alerts.inspect(phoneBatteryDevice)
         bridge?.publish()
         scheduleKnownMacSync()
     }
@@ -171,8 +177,8 @@ final class PhoneModel {
 
     private var inventorySnapshot: [BatteryDevice] {
         var devices = store.devices
-        if let index = devices.firstIndex(where: { $0.id == battery.device.id }) { devices[index] = battery.device }
-        else { devices.append(battery.device) }
+        if let index = devices.firstIndex(where: { $0.id == phoneBatteryDevice.id }) { devices[index] = phoneBatteryDevice }
+        else { devices.append(phoneBatteryDevice) }
         return devices.sorted { $0.id < $1.id }
     }
 
