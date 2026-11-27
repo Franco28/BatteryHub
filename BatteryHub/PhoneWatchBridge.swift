@@ -1,8 +1,27 @@
 import Foundation
 import WatchConnectivity
 
+nonisolated private final class WatchDevicesContextCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var devicesData: Data?
+
+    func replace(with data: Data?) {
+        lock.lock()
+        devicesData = data
+        lock.unlock()
+    }
+
+    func replyContext() -> [String: Any] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let devicesData else { return [:] }
+        return ["devices": devicesData]
+    }
+}
+
 @MainActor
 final class PhoneWatchBridge: NSObject, WCSessionDelegate {
+    nonisolated private let contextCache = WatchDevicesContextCache()
     private let store: BatteryStore
     private let onRefreshRequested: @MainActor () -> Void
     private let onWatchDeviceReceived: @MainActor (BatteryDevice) -> Void
@@ -16,16 +35,21 @@ final class PhoneWatchBridge: NSObject, WCSessionDelegate {
         self.onRefreshRequested = onRefreshRequested
         self.onWatchDeviceReceived = onWatchDeviceReceived
         super.init()
+        contextCache.replace(with: try? JSONEncoder().encode(store.devices))
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
 
     func publish() {
+        guard let data = try? JSONEncoder().encode(store.devices) else {
+            contextCache.replace(with: nil)
+            return
+        }
+        contextCache.replace(with: data)
         guard WCSession.default.activationState == .activated,
               WCSession.default.isPaired,
-              WCSession.default.isWatchAppInstalled,
-              let data = try? JSONEncoder().encode(store.devices) else { return }
+              WCSession.default.isWatchAppInstalled else { return }
         try? WCSession.default.updateApplicationContext(["devices": data])
     }
 
@@ -47,12 +71,12 @@ final class PhoneWatchBridge: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         guard message["request"] as? String == "refresh" else {
-            replyHandler(session.applicationContext)
+            replyHandler(contextCache.replyContext())
             return
         }
-        // Reply on the WatchConnectivity callback so the non-Sendable handler
-        // never crosses into the main-actor task below.
-        replyHandler(session.applicationContext)
+        // Return the last iPhone inventory published by this app. The reply
+        // handler stays on the callback while the cache is safe to read here.
+        replyHandler(contextCache.replyContext())
         let watchDeviceData = message["watchDevice"] as? Data
         Task { @MainActor [weak self, watchDeviceData] in
             guard let self else { return }
