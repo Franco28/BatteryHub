@@ -9,24 +9,26 @@
 ## En Xcode
 
 1. Abrí `BatteryHub.xcodeproj`.
-2. Seleccioná el target `BatteryHub`, luego Signing & Capabilities y elegí tu Personal Team.
-3. Repetí para `BatteryHub Watch App` y `BatteryHub macOS`. Si Xcode informa que un identificador ya está ocupado, personalizá los bundle identifiers manteniendo el identificador del companion Watch como `<bundle iOS>.watchkitapp`.
-4. Elegí el iPhone conectado como destino y ejecutá BatteryHub. Xcode instalará el companion Watch si está emparejado y disponible.
-5. Para macOS, ejecutá el scheme `BatteryHub macOS`; la app aparece como elemento de barra de menú.
-6. Abrí BatteryHub en el iPhone y luego en el Watch para permitir que WatchConnectivity intercambie contexto.
+2. Para **solo Watch**, elegí tu Personal Team en Signing & Capabilities de `BatteryHub Watch App` y `BatteryHub Watch Widget`.
+3. Seleccioná el scheme `BatteryHub Watch App`, elegí el Apple Watch emparejado como destino y presioná **Run**. No hace falta instalar ni firmar el target iOS para esta modalidad. El target Watch declara `WKRunsIndependentlyOfCompanionApp = YES`; conserva el bundle ID companion para las funciones opcionales de WatchConnectivity.
+4. Si también vas a instalar iOS o macOS, seleccioná tu Personal Team en sus targets de app y widget. Si Xcode informa que un identificador ya está ocupado, personalizá los bundle IDs manteniendo el Watch vinculado como `<bundle iOS>.watchkitapp`.
+5. Para instalar también la app de iPhone, elegí el scheme `BatteryHub` y el iPhone como destino. Abrí las dos apps para que WatchConnectivity intercambie contexto.
+6. Para macOS, ejecutá el scheme `BatteryHub macOS`; la app aparece como elemento de barra de menú.
 7. En cada Mac que quieras agregar, abrí el menú BatteryHub, activá **Compartir en la red local** y copiá su clave de pareo. Cada Mac conserva una identidad y clave independientes.
 8. En el iPhone, autorizá la red local cuando iOS lo solicite, pegá la clave de esa Mac y tocá **Emparejar y leer**. Luego de validar la primera lectura, la clave queda guardada en Keychain separada por Mac.
 9. Tras emparejar, el iPhone envía el inventario cifrado a esa Mac. También podés actualizarlo con **Sincronizar dispositivos con esta Mac**; mientras BatteryHub está activa, las nuevas lecturas vuelven a sincronizarse.
 
 Para rotar una clave, elegí **Cambiar clave de pareo…** en el menú de esa Mac y confirmá. Esto invalida las claves guardadas en todos los iPhone para esa Mac; cada uno debe emparejarse de nuevo. Eliminar una Mac desde la lista del iPhone solo borra la clave local; rotá la clave en macOS para revocar copias anteriores.
 
-Con el iPhone conectado y el Personal Team seleccionado, la instalación inicial también puede hacerse con `./scripts/install-iphone.sh <UDID>`. El companion de Watch se instala/ejecuta desde Xcode con el Watch emparejado; este proyecto no tiene un instalador watchOS independiente verificado.
+Con el iPhone conectado y el Personal Team seleccionado, la instalación de iOS también puede hacerse con `./scripts/install-iphone.sh <UDID>`. Para instalar solo watchOS, seleccioná el scheme `BatteryHub Watch App`, elegí el Watch como destino y ejecutá desde Xcode; no ejecutes el scheme iOS. El Apple Watch debe permanecer emparejado con un iPhone para la configuración normal del reloj, pero la app BatteryHub de iPhone es opcional.
+
+Sin BatteryHub en el iPhone, el Watch puede leer su batería y usar su widget local. No recibirá el inventario del iPhone ni podrá intercambiar lecturas con esa app por WatchConnectivity.
 
 No se necesita Internet para leer la batería local o intercambiar datos entre dispositivos de la misma red local una vez instaladas las apps. La Mac debe estar despierta y compartir habilitado para una lectura actual.
 
 ## Smart Stack y complicaciones
 
-1. Instalá el companion de BatteryHub en el Apple Watch desde Xcode.
+1. Instalá BatteryHub en el Apple Watch desde Xcode. Puede instalarse de forma independiente de la app iOS.
 2. Abrí la app del Watch al menos una vez para escribir las lecturas en el contenedor compartido.
 3. Agregá BatteryHub a Smart Stack o a una esfera que acepte complicaciones.
 4. Si el sistema ofrece configuración, elegí un dispositivo; sin selección muestra hasta tres.

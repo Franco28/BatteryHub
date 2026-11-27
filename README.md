@@ -1,6 +1,6 @@
 # BatteryHub
 
-Aplicación nativa para consultar lecturas de batería de dispositivos Apple. Incluye una app para iPhone, su companion para Apple Watch y una app de barra de menú para macOS. Los widgets usan WidgetKit y la app guarda sus datos localmente; no requiere cuentas ni servicios externos.
+Aplicación nativa para consultar lecturas de batería de dispositivos Apple. Incluye apps para iPhone y Apple Watch (el Watch puede instalarse y funcionar sin instalar BatteryHub en el iPhone), además de una app de barra de menú para macOS. Los widgets usan WidgetKit y la app guarda sus datos localmente; no requiere cuentas ni servicios externos.
 
 ## Compatibilidad
 
@@ -42,10 +42,10 @@ Los scripts esperan Xcode en `/Applications/Xcode.app` por defecto. Si está en 
 
 ## Instalar en dispositivos
 
-Para ejecutar en un dispositivo propio, conectalo al Mac, agregá tu cuenta Apple a Xcode y seleccioná tu Personal Team en **Signing & Capabilities** para los targets de app y widget. Xcode debe poder crear perfiles de aprovisionamiento para los identificadores y grupos configurados. Si un identificador de bundle no está disponible, cambialo en la configuración de los targets y mantené el identificador del companion Watch vinculado a la app iOS. La autorización de firma y App Groups depende de la cuenta y debe confirmarse en Xcode.
+Para ejecutar en un dispositivo propio, conectalo al Mac, agregá tu cuenta Apple a Xcode y seleccioná tu Personal Team en **Signing & Capabilities** para los targets de app y widget que vayas a instalar. Para instalar solo en Watch, firmá `BatteryHub Watch App` y `BatteryHub Watch Widget`; no hace falta instalar BatteryHub en iPhone. Xcode debe poder crear perfiles para los grupos configurados. Si cambiás bundle IDs, mantené el identificador del companion Watch vinculado a la app iOS. La autorización de firma y App Groups depende de la cuenta y debe confirmarse en Xcode.
 
 - **iPhone:** seleccioná el scheme `BatteryHub`, el iPhone como destino y presioná **Run**. Como alternativa, con el dispositivo conectado, ejecutá `./scripts/install-iphone.sh <UDID>` después de configurar la firma.
-- **Apple Watch:** emparejá el reloj con el iPhone, seleccioná el scheme `BatteryHub Watch App` y ejecutá en el reloj desde Xcode. Abrí ambas apps al menos una vez para que WatchConnectivity intercambie contexto. No hay un instalador independiente de Watch verificado.
+- **Apple Watch:** el reloj debe estar emparejado con un iPhone, pero BatteryHub no necesita instalarse en ese iPhone para funcionar en el Watch. En Xcode seleccioná el scheme `BatteryHub Watch App`, elegí el Apple Watch como destino y presioná **Run**. La app y su widget leen la batería local; para recibir el inventario del iPhone, instalá y abrí también BatteryHub en el iPhone para habilitar WatchConnectivity.
 - **Mac:** seleccioná el scheme `BatteryHub macOS`, elegí **My Mac** y presioná **Run**. La app aparece en la barra de menú.
 - **Widgets:** instalá primero la app anfitriona y abrila una vez. Después agregá BatteryHub desde la galería de widgets del iPhone, Smart Stack o esfera compatible del Watch, o la galería del escritorio/Centro de notificaciones de macOS.
 
